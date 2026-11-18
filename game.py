@@ -1,57 +1,99 @@
-from deck import Deck
-import modifier as j
-import hand_types
+from re import compile
+
+from player_info import PlayerInfo
+from round import Round
+from blind import Blind
+from shop import Shop
+
+CLEAR = "\x1b[H\x1b[2J\x1b[3J"
+DIM, UNDIM = "\x1b[2m", "\x1b[22m"
+REVERSE, UNREVERSE = "\x1b[7m", "\x1b[27m"
+BLUE, RED, GOLD, GREEN, FG = "\x1b[34m", "\x1b[31m", "\x1b[33m", "\033[32m", "\x1b[39m"
+BLINK, UNBLINK = "\033[5m", "\033[25m"
+_ANSI = compile(r"\x1b\[[0-9;]*m")
+
+blinds: list[Blind] = [
+    Blind("Small Blind", "1x Base Requirement", 3, 1),
+    Blind("Big Blind", "1.5x Base Requirement", 4, 1.5),
+    Blind("Big(ger) Blind", "Be glad it isn't The Plant... 2x Base Requirement", 5, 2)
+]
+
+ante_requirements: dict[int, int] = {
+    1: 300,
+    2: 800,
+    3: 2800,
+    4: 6000,
+    5: 11000,
+    6: 20000,
+    7: 35000,
+    8: 50000
+}
+
 
 class Game:
-	def __init__(self):
-		self.round = 1
-		self.ante = 1
-		self.money = 0
+    def __init__(self):
+        self.player_info = PlayerInfo()
 
-		self.deck = Deck()
+    def start(self):
+        """Start Game."""
+        # Loop through 8 Antes.
+        for _ in range(8):
+            # Loop through blinds.
+            for blind in blinds:
+                # First, display transition UI.
+                self.round_transition_ui()
+                # Then, start round.
+                round = Round(self, self.player_info, blind)
+                # Exit out if game over.
+                if round.start() == False:
+                    return
+                # Start shop once round is completed.
+                shop = Shop(self.player_info)
+                shop.start()
+                # Update player info, ready for next round.
+                self.player_info.next_round()
 
-		self.__jokers : list = [j.Jimbo(), j.BusinessCard(), j.StencilJoker()]
-		self.joker_max : int = 5
+    def round_transition_ui(self, no_inp=False):
+        """Display Round Transition UI."""
+        # Calculate progress through ante given current round.
+        progress_through_ante = (self.player_info.round - 1) % 3
 
-		self.__consumables : list = []
-		self.consumable_max : int = 2
+        # Titles for blind.
+        blind_titles = []
+        # Populate blind_titles array.
+        for i, blind in enumerate(blinds):
+            # Highlight title if it is the entering blind.
+            blind_titles.append(
+                f"{BLINK}>{REVERSE}{blind.name}{UNBLINK}{UNREVERSE}" if progress_through_ante == i else f" {blind.name}")
 
-		self.hand_type_levels : dict[str, int] = {h.name: 2 for h in hand_types.HandType.__subclasses__()}
+        # Lines to display for UI.
+        lines = [
+            str(progress_through_ante),
+            f" -- ANTE {self.player_info.ante} | ROUND {self.player_info.round} --",
+            "",
+            blind_titles[0],
+            f"{DIM} {blinds[0].desc}",
+            f" Score at least : 𖥕 {int(ante_requirements[self.player_info.ante] * blinds[0].requirement_multiplier)} | Reward : {"$" * blinds[0].reward}{UNDIM}",
+            "",
+            blind_titles[1],
+            f"{DIM} {blinds[1].desc}",
+            f" Score at least : 𖥕 {int(ante_requirements[self.player_info.ante] * blinds[1].requirement_multiplier)} | Reward : {"$" * blinds[1].reward}{UNDIM}",
+            "",
+            blind_titles[2],
+            f"{DIM} {blinds[2].desc}",
+            f" Score at least : 𖥕 {int(ante_requirements[self.player_info.ante] * blinds[2].requirement_multiplier)} | Reward : {"$" * blinds[2].reward}{UNDIM}",
+            "",
+            f"{DIM}(press enter to progress){UNDIM}",
+            ""
+        ]
 
-	def get_jokers(self): return self.__jokers
-	jokers = property(get_jokers)
+        # Print lines
+        print(CLEAR + "\n".join(lines))
+        # Wait for player input.
+        if not no_inp:
+            input("")
 
-	def add_joker(self, joker):
-		if len(self.__jokers) >= self.joker_max: return
 
-		self.__jokers.append(joker)
-
-	def remove_joker(self, i : int, sell = True):
-		try:
-			if sell: self.__money += self.__jokers[i].value / 2
-			del self.__jokers[i]
-		except: return
-
-	def move_joker(self, i: int, move: int):
-		if (i + move) < 0 or (i + move) > len(self.__jokers): return
-
-		joker = self.__jokers.pop(i)
-		self.__jokers.insert(i + move, joker)
-
-	def get_consumables(self): return self.__consumables
-	consumables = property(get_consumables)
-
-	def add_consumable(self, consumable):
-		if len(self.__consumables) >= self.consumable_max: return
-
-		self.__consumables.append(consumable)
-
-	def use_consumable(self, i: int):
-		pass
-
-	def remove_consumable(self, i : int, sell = True):
-		try:
-			if sell: self.__money += self.__consumables[i].value / 2
-			del self.__consumables[i]
-		except: return
-
+if __name__ == "__main__":
+    game = Game()
+    game.start()

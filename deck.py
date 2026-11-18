@@ -1,94 +1,112 @@
-from card import Card
-import hand_types
+# Imports
 import random
 
+# Local Imports
+from card import Card
+# ----
+
+# A standard card deck which starts with a complete set of playing cards.
+
+
 class Deck:
-	def __init__(self):
-		self.cards : list[Card] = []
+    def __init__(self):
+        # Start with empty list of cards
+        self.cards: list[Card] = []
+        # Populate deck with cards.
+        # Loop through all suits, then loop through card ranks.
+        # 13 cards for each suit * 4 suits = 52 cards.
+        for suit in [Card.SPADES, Card.CLUBS, Card.HEARTS, Card.DIAMONDS]:
+            for rank in range(2, 15):
+                self.cards.append(Card(rank, suit))
 
-		for suit in [Card.SPADES, Card.CLUBS, Card.HEARTS, Card.DIAMONDS]:
-			for rank in range(2,15):
-				self.cards.append(Card(rank, suit))
+        # Keep seperate list of full cards to restore to.
+        self.__full_deck: list[Card] = self.cards.copy()
 
-		self.__full_deck : list[Card] = list(self.cards)
-		self.__played_pile : list[Card] = []
-		self.__discard_pile : list[Card] = []
+    def __str__(self):
+        string = f"[{len(self.cards)} cards]"
+        for card in self.cards:
+            string += f"[{card}]"
+        return string
 
-	def __str__(self):
-		string = f"[{len(self.cards)} cards]"
-		for card in self.cards:
-			string += f"[{card}]"
-		return string
+    def shuffle(self) -> None:
+        """Randomly shuffle deck."""
+        random.shuffle(self.cards)
 
-	def get_played_pile(self):
-		return self.__played_pile
-	played_pile = property(get_played_pile)
-	
-	def get_discard_pile(self):
-		return self.__discard_pile
-	discard_pile = property(get_discard_pile)
+    def deal_card(self) -> Card | None:
+        """Deal top card from deck"""
+        # Return None if there are no cards left in deck.
+        if self.cards == []:
+            return None
+        # Pop top card from deck
+        card = self.cards.pop()
+        return card
 
-	def shuffle(self) -> None:
-		random.shuffle(self.cards)
+    def enhance_rand_card(self, chips, mult) -> None:
+        """Enhance a random card in the deck
 
-	def deal_card(self) -> Card:
-		card = self.cards.pop()
-		return card	
+                :param chips: Bonus chips to add to card
+                :param mult: Bonus mult to add to card
+        """
+        # Randomly choose card from full deck.
+        card = random.choice(self.__full_deck)
+        # Add bonus chips or mult
+        card.bonus_chips += chips
+        card.bonus_mult += mult
+        # Apply change to current deck.
+        self.restore()
 
-	def restore(self) -> None:
-		self.cards = self.__full_deck
+    def restore(self) -> None:
+        """Restore deck to full deck."""
+        self.cards = self.__full_deck.copy()
+
+# Hand for a round, populates from given deck.
+
 
 class Hand:
-	def __init__(self, deck : Deck):
-		self.__cards : list[Card] = []
-		self.__hand_size = 8
+    def __init__(self, deck: Deck):
+        # Parameter Validation.
+        if not isinstance(deck, Deck):
+            raise TypeError(
+                "Failed to init Hand - deck is invalid type, please use Deck.")
 
-		self.deck = deck
+        self.deck = deck
 
-	def __str__(self):
-		string = f""
-		for card in self.__cards:
-			string += f"{card} "
-		return string
+        self.__cards: list[Card] = []
+        self.__hand_size: int = 8
 
-	def get_cards(self) -> list[Card]: return self.__cards
-	cards = property(get_cards)
+    def __str__(self):
+        string = f""
+        for card in self.__cards:
+            string += f"{card} "
+        return string
 
-	def get_scoring_cards(self) -> list[Card]: return self.__scoring_cards
-	scoring_cards = property(get_scoring_cards)
+    def get_cards(self) -> list[Card]: return self.__cards
+    def get_hand_size(self) -> int: return self.__hand_size
 
-	def get_hand_size(self) -> int: return self.__hand_size
-	hand_size = property(get_hand_size)
-	
+    cards = property(get_cards)
+    hand_size = property(get_hand_size)
 
-	def discard(self, index):
-		if index < 0 or index > len(self.__cards):
-			return
-		self.deck.discard_pile.append(self.__cards.pop(index))
+    def discard(self, index):
+        """Discard selected card from hand.
 
-		self.fill_hand()
+                :param index: Index of card to discard.
+        """
+        # Validate index.
+        if index < 0 or index > len(self.__cards):
+            return
+        # Delete discarded card.
+        del self.__cards[index]
+        # Fill empty card slot.
+        self.fill_hand()
 
-	def fill_hand(self):
-		for i in range(8 - len(self.__cards)):
-			self.__cards.append(self.deck.deal_card())
+    def fill_hand(self):
+        """Fill hand to hand size, dealing cards from deck."""
+        # Loop through range of empty slots.
+        for _ in range(8 - len(self.__cards)):
+            # Deal card from deck.
+            self.__cards.append(self.deck.deal_card())
 
-	def sort_rank(self):
-		self.__cards.sort(key=lambda x: x.rank, reverse=True)
-
-	def empty(self):
-		self.__cards = []
-
-	def evaluate(self):
-
-		if self.__cards == []: return
-
-		scoring_cards = None
-		best_hand_type = None
-		for hand_type in hand_types.HandType.__subclasses__():
-			eval = hand_type.evaluate(self.__cards)
-			if eval != None:
-				scoring_cards = eval
-				best_hand_type = hand_type
-
-		print(scoring_cards)
-		print(best_hand_type)
+    def sort_rank(self):
+        """Sort cards in hand by rank."""
+        # Sort cards by rank, reverse so that the highest ranks are listed first.
+        self.__cards.sort(key=lambda x: x.rank, reverse=True)

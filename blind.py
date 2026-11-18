@@ -1,7 +1,9 @@
 class Blind:
-	def __init__(self):
-		self.name = "Small Blind"
-		self.desc = "1x Base Requirement"
-		self.reward = 3
+    """Ante Blinds, each hold name, description, money reward, and chip requirement multiplier."""
 
-		self.requirement_multiplier = 1.5
+    def __init__(self, name, desc, reward, req_mult):
+        self.name = name
+        self.desc = desc
+        self.reward = reward
+
+        self.requirement_multiplier = req_mult
